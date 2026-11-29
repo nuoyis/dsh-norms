@@ -1,6 +1,8 @@
 # 工作区规范化（dsh-norms）
 
 > 作者：nuoyis/dsh-norms · 许可证：MIT
+>
+> 安装、工具、配置与发布见 [USAGE.md](USAGE.md)。
 
 这个插件解决五件事：
 
@@ -94,11 +96,7 @@ AGENTS.md 只保留规则区块，模块登记与最近写入放在 `更改记�
 
 ## 安装
 
-```text
-plugin_manager action=install_bundle target=<本目录绝对路径>
-```
-
-安装后确认 bundle 的 application 状态为 applied，再用 `cordis_inspect_query` 看 `norms` 行和七个工具是否挂上。修改 `index.js` 后需要重新安装同一目录（或按 DSH 的插件重载流程）才会生效。
+见 [USAGE.md](USAGE.md#安装)。安装后确认 bundle 的 application 状态为 applied，再用 `cordis_inspect_query` 看 `norms` 行和七个工具是否挂上。
 
 ## 边界
 

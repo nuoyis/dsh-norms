@@ -1,6 +1,6 @@
 {
   "name": "dsh-norms",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "type": "module",
   "description": "Workspace norms for DeepSeek Harness: AGENTS.md-first rule chain, emphasized-rule landing, session root docs, toolkit, and public Python audits recorded in 更改记录.md.",
   "author": "nuoyis/dsh-norms",
