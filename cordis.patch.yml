@@ -3,13 +3,16 @@
       name: 'dsh-norms'
       inject:
         - tools
+        - workingDirectory
       config:
         enabled: true
         ruleDirs:
           - python-public
         publicDir: python-public
         mcpDir: python-public/mcp
-        sessionRootDir: 会话归档
+        sessionRootDir: session
+        toolkitDir: toolkit
+        autoToolkit: true
         threshold: 85
         maxExtraChars: 4000
         maxRuleChars: 500

@@ -2,12 +2,13 @@
 
 > 作者：nuoyis/dsh-norms · 许可证：MIT
 
-这个插件解决四件事：
+这个插件解决五件事：
 
 1. 每次装配系统提示时，先给出**规则链**：工作区 `AGENTS.md` 第一，用户指定目录区域第二，公共区第三，本次会话根文档第四。
 2. 用户重点强调、要求长期生效的**总规则**，直接写进根 `AGENTS.md` 的托管区块，不靠对话记忆。
-3. 每个会话在 `会话归档/<会话名>/ROOT.md` 有独立根文档，记目标、决定和进展。
-4. 公共 Python 先做**公共性审计**，严格大于阈值（默认 85）才允许登记，登记时把路径、API、参数、评分写回根 `AGENTS.md`。
+3. 每个会话在 `session/<会话名>/ROOT.md` 有独立根文档，记目标、决定和进展。
+4. 插件自带 `toolkit/`，随安装/首次运行复制到工作区根，给项目级脚本一个先于公共库扩展的落点。
+5. 公共 Python 先做**公共性审计**，严格大于阈值（默认 85）才允许登记，登记时把路径、API、参数、评分写回根 `AGENTS.md`。
 
 ## 规则链
 
@@ -30,6 +31,7 @@
 | `norms_py_audit` | 给单个 Python 文件打公共性分并列出扣分行。只读 |
 | `norms_py_register` | 审计通过（严格大于阈值）才登记，并把 API/参数写回 `AGENTS.md` |
 | `norms_session_root` | `ensure` / `read` / `append` 本次会话的 `ROOT.md` |
+| `norms_toolkit` | `ensure` 复制插件包 `toolkit/` 到工作区根（不覆盖）；`list` 列出当前文件 |
 
 命令：`/rule <文本>` 是 `norms_rule` 的最短入口。
 
@@ -79,7 +81,9 @@
 | `ruleDirs` | `["python-public"]` | 第二优先级区域；目录或 `.md` 文件，相对工作区或绝对路径 |
 | `publicDir` | `python-public` | 公共代码区；登记只允许此目录内的文件 |
 | `mcpDir` | `python-public/mcp` | MCP 共享文件区（只建目录提示，不存凭据） |
-| `sessionRootDir` | `会话归档` | 会话根文档目录 |
+| `sessionRootDir` | `session` | 会话根文档目录 |
+| `toolkitDir` | `toolkit` | 项目级工具包目录（相对工作区） |
+| `autoToolkit` | `true` | 插件加载时自动复制缺失的 toolkit 文件 |
 | `threshold` | `85` | 公共性门槛，严格大于 |
 | `maxExtraChars` | `4000` | 注入系统提示的额外区域内容预算 |
 | `maxRuleChars` | `500` | 单条规则上限 |
@@ -95,7 +99,7 @@
 plugin_manager action=install_bundle target=<本目录绝对路径>
 ```
 
-安装后确认 bundle 的 application 状态为 applied，再用 `cordis_inspect_query` 看 `norms` 行和六个工具是否挂上。修改 `index.js` 后需要重新安装同一目录（或按 DSH 的插件重载流程）才会生效。
+安装后确认 bundle 的 application 状态为 applied，再用 `cordis_inspect_query` 看 `norms` 行和七个工具是否挂上。修改 `index.js` 后需要重新安装同一目录（或按 DSH 的插件重载流程）才会生效。
 
 ## 边界
 

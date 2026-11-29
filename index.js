@@ -7,14 +7,15 @@
  *   1. <工作区>/AGENTS.md（最高优先级）
  *   2. Config.ruleDirs 指定的目录区域
  *   3. <公共区>/（Python 模块与 MCP 共享文件）
- *   4. 会话归档/<会话名>/ROOT.md（本次会话的根文档）
+ *   4. session/<会话名>/ROOT.md（本次会话的根文档）
  *
  * 插件装在 profile 里，只能 import node 内置模块；工具用普通对象注册，
  * 与已装的 context-slim 插件保持同一套写法。
  */
 
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { appendRule, parseModules, parseRules, readText, registerModule } from './lib/agentsmd.js'
 import { auditPython, formatReport } from './lib/pyaudit.js'
 
@@ -31,7 +32,11 @@ const DEFAULTS = {
   /** MCP 共享文件区（相对工作区）。 */
   mcpDir: 'python-public/mcp',
   /** 会话根文档目录（相对工作区）。 */
-  sessionRootDir: '会话归档',
+  sessionRootDir: 'session',
+  /** 常用工具包目录（相对工作区），安装/首次运行时从插件包复制。 */
+  toolkitDir: 'toolkit',
+  /** 是否在插件加载时尝试自动复制 toolkit。 */
+  autoToolkit: true,
   /** Python 公共性门槛：必须严格大于此值才允许登记。 */
   threshold: 85,
   /** 注入系统提示的额外区域内容总预算（字符）。 */
@@ -162,7 +167,8 @@ function buildPromptIndex(ctx, cfg, agent) {
     lines.push('- 用户重点强调、要求长期生效的总规则 → norms_rule（或让用户用 /rule）写入根 AGENTS.md；不要只记在对话里。')
     lines.push(`- 新写或改动公共 Python 前先 norms_py_audit；公共性严格大于 ${cfg.threshold} 才允许 norms_py_register，登记会把 API 与参数写回根 AGENTS.md。`)
     lines.push(`- 只服务本次会话的脚本留在 ${normalizePath(cfg.sessionRootDir)}/<会话名>/，不放进公共区。`)
-    lines.push('- 一次性产物放会话目录的 out/；根目录只允许目录和 AGENTS.md。')
+    lines.push(`- 项目自用工具先查 ${normalizePath(cfg.publicDir)}/pypub/，再查 ${normalizePath(cfg.toolkitDir)}/；两边都没有才在 ${normalizePath(cfg.toolkitDir)}/<语言>/<操作>/ 新建。`)
+    lines.push(`- 一次性产物放 ${normalizePath(cfg.sessionRootDir)}/<会话名>/out/；根目录只允许目录和 AGENTS.md。`)
 
     let budget = cfg.maxExtraChars
     for (const extra of extras) {
@@ -230,6 +236,51 @@ function sessionRootPath(cwd, cfg, agent, name) {
   return { name: safe, dir: join(cwd, cfg.sessionRootDir, safe), file: join(cwd, cfg.sessionRootDir, safe, 'ROOT.md') }
 }
 
+/** 插件包根目录（toolkit 模板随包分发）。 */
+const PACKAGE_ROOT = dirname(fileURLToPath(import.meta.url))
+
+function walkFiles(dir, base = dir) {
+  const files = []
+  let entries
+  try {
+    entries = readdirSync(dir, { withFileTypes: true })
+  } catch {
+    return files
+  }
+  for (const entry of entries) {
+    if (entry.name.startsWith('.') || entry.name === 'node_modules') continue
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) files.push(...walkFiles(full, base))
+    else if (entry.isFile()) files.push(relative(base, full))
+  }
+  return files
+}
+
+/** 把插件包自带 toolkit 复制到工作区根；已存在的文件不覆盖。 */
+function ensureToolkit(cwd, cfg) {
+  const source = join(PACKAGE_ROOT, 'toolkit')
+  const target = join(cwd, cfg.toolkitDir)
+  const result = { source: normalizePath(source), target: normalizePath(target), copied: [], skipped: [], missing: !existsSync(source) }
+  if (result.missing) return result
+  for (const rel of walkFiles(source)) {
+    const src = join(source, rel)
+    const dst = join(target, rel)
+    if (existsSync(dst)) {
+      result.skipped.push(normalizePath(rel))
+      continue
+    }
+    mkdirSync(dirname(dst), { recursive: true })
+    copyFileSync(src, dst)
+    result.copied.push(normalizePath(rel))
+  }
+  return result
+}
+
+function toolkitFiles(cwd, cfg) {
+  const dir = join(cwd, cfg.toolkitDir)
+  return { path: normalizePath(dir), exists: existsSync(dir), files: existsSync(dir) ? walkFiles(dir).map(normalizePath) : [] }
+}
+
 const TEXT_BLOCK = text => [{ type: 'text', text }]
 
 /**
@@ -242,6 +293,28 @@ export function apply(ctx, config = {}) {
 
   const fibers = []
   const backupDir = cwd => join(cwd, '.norms', 'backups')
+
+  if (cfg.autoToolkit) {
+    try {
+      const wd = ctx.workingDirectory ?? ctx.get?.('workingDirectory')
+      const base = wd?.defaultDirectory
+      if (typeof base === 'string' && base.trim() !== '') ensureToolkit(base, cfg)
+    } catch (error) {
+      ctx.logger?.warn?.(`dsh-norms: toolkit auto-copy skipped: ${error?.message ?? error}`)
+    }
+    // 插件加载时拿不到工作区（新 profile / 尚未建会话）就等第一个 agent 创建后再复制
+    if (typeof ctx.on === 'function') {
+      const dispose = ctx.on('agent/created', ({ agent }) => {
+        try {
+          const base = workspaceOf(ctx, agent)
+          if (typeof base === 'string' && base.trim() !== '') ensureToolkit(base, cfg)
+        } catch (error) {
+          ctx.logger?.warn?.(`dsh-norms: toolkit auto-copy skipped: ${error?.message ?? error}`)
+        }
+      })
+      if (typeof dispose === 'function') fibers.push({ dispose })
+    }
+  }
 
   if (cfg.injectPrompt) {
     try {
@@ -303,7 +376,7 @@ export function apply(ctx, config = {}) {
         type: 'object',
         properties: {
           path: { type: 'string', description: '可选：只读这一个文件或目录（目录取其中 AGENTS.md）。' },
-          session: { type: 'string', description: '可选：会话名，用于定位 会话归档/<会话名>/ROOT.md。' },
+          session: { type: 'string', description: '可选：会话名，用于定位 session/<会话名>/ROOT.md。' },
           full: { type: 'boolean', description: 'true 时不截断内容。' },
         },
         required: [],
@@ -344,7 +417,7 @@ export function apply(ctx, config = {}) {
             label: '指定路径',
             path: normalizePath(file),
             exists: content !== undefined,
-            bytes: content === undefined ? 0 : Buffer.byteLength(content, 'utf8'),
+            bytes: content === undefined ? 0 : statSync(file).size,
             content,
           })
         } else {
@@ -355,7 +428,7 @@ export function apply(ctx, config = {}) {
             label: '工作区总规范（最高优先级）',
             path: normalizePath(agentsPath),
             exists: agentsText !== undefined,
-            bytes: agentsText === undefined ? 0 : Buffer.byteLength(agentsText, 'utf8'),
+            bytes: agentsText === undefined ? 0 : statSync(agentsPath).size,
             content: agentsText,
           })
           let priority = 2
@@ -367,7 +440,7 @@ export function apply(ctx, config = {}) {
               label: `用户指定区域：${spec}`,
               path: normalizePath(region.file),
               exists: text !== undefined,
-              bytes: text === undefined ? 0 : Buffer.byteLength(text, 'utf8'),
+              bytes: text === undefined ? 0 : statSync(region.file).size,
               content: text,
             })
           }
@@ -378,7 +451,7 @@ export function apply(ctx, config = {}) {
             label: '公共区说明',
             path: normalizePath(readme),
             exists: readmeText !== undefined,
-            bytes: readmeText === undefined ? 0 : Buffer.byteLength(readmeText, 'utf8'),
+            bytes: readmeText === undefined ? 0 : statSync(readme).size,
             content: readmeText,
           })
           if (args?.session !== undefined) {
@@ -389,7 +462,7 @@ export function apply(ctx, config = {}) {
               label: '会话根文档',
               path: normalizePath(root.file),
               exists: text !== undefined,
-              bytes: text === undefined ? 0 : Buffer.byteLength(text, 'utf8'),
+              bytes: text === undefined ? 0 : statSync(root.file).size,
               content: text,
             })
           }
@@ -673,7 +746,7 @@ export function apply(ctx, config = {}) {
 
     ctx.tools.register({
       name: 'norms_session_root',
-      description: '创建、读取或追加本次会话的根文档 会话归档/<会话名>/ROOT.md，用来记录本次会话的目标、决定与进展。',
+      description: '创建、读取或追加本次会话的根文档 session/<会话名>/ROOT.md，用来记录本次会话的目标、决定与进展。',
       parameters: {
         type: 'object',
         properties: {
@@ -754,6 +827,51 @@ export function apply(ctx, config = {}) {
           bytes: content === undefined ? 0 : statSync(root.file).size,
           content,
         }
+      },
+    })
+
+    ctx.tools.register({
+      name: 'norms_toolkit',
+      description: '管理常用工具包：ensure 把插件包自带的 toolkit/ 复制到工作区根（不覆盖已有文件）；list 列出当前工具包文件。',
+      parameters: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['ensure', 'list'], description: 'ensure 复制缺失文件；list 列出当前文件。' },
+        },
+        required: ['action'],
+        additionalProperties: false,
+      },
+      output: {
+        schema: {
+          type: 'object',
+          properties: {
+            action: { type: 'string' },
+            source: { type: 'string' },
+            target: { type: 'string' },
+            copied: { type: 'array' },
+            skipped: { type: 'array' },
+            files: { type: 'array' },
+          },
+          required: ['action', 'target'],
+        },
+        render: (_args, value) => {
+          if (value.action === 'list') {
+            return TEXT_BLOCK(`工具包：${value.target}\n${value.files.length ? value.files.map(file => `- ${file}`).join('\n') : '（空或不存在）'}`)
+          }
+          const lines = [`工具包：${value.target}`, `复制 ${value.copied.length} 个，跳过已存在 ${value.skipped.length} 个。`]
+          if (value.copied.length) lines.push('', '新增：', ...value.copied.map(file => `- ${file}`))
+          return TEXT_BLOCK(lines.join('\n'))
+        },
+      },
+      async execute(args, exec) {
+        const cwd = await cwdForTool(ctx, exec)
+        if (args?.action === 'list') {
+          return { action: 'list', target: toolkitFiles(cwd, cfg).path, files: toolkitFiles(cwd, cfg).files }
+        }
+        if (args?.action !== 'ensure') throw new Error('action 只能是 ensure / list')
+        const result = ensureToolkit(cwd, cfg)
+        if (result.missing) throw new Error('插件包内缺少 toolkit/ 目录，请重新安装 dsh-norms')
+        return { action: 'ensure', ...result }
       },
     })
   }

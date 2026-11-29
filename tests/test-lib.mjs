@@ -4,13 +4,13 @@ import { join } from 'node:path'
 import { appendRule, parseModules, parseRules, registerModule } from '../lib/agentsmd.js'
 
 const workspace = 'C:/Users/nuoyi/Documents/deepseek-harness/default-workspace'
-const dir = join(workspace, '会话归档', '规范化插件', 'out')
+const dir = join(workspace, 'session', '规范化插件', 'out')
 mkdirSync(dir, { recursive: true })
 const file = join(dir, 'AGENTS.test.md')
 copyFileSync(join(workspace, 'AGENTS.md'), file)
 
-const first = appendRule(file, '所有会话的产出必须放进会话归档/<会话名>/。')
-const second = appendRule(file, '所有会话的产出必须放进会话归档/<会话名>/。')
+const first = appendRule(file, '所有会话的产出必须放进 session/<会话名>/。')
+const second = appendRule(file, '所有会话的产出必须放进 session/<会话名>/。')
 console.log('rule-1', first.added, first.duplicate, first.count)
 console.log('rule-2', second.added, second.duplicate, second.count)
 

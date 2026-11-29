@@ -7,7 +7,8 @@
 
 - 规则链：根 `AGENTS.md` → 指定目录区域 → 公共区 `README.md` → 本次会话 `ROOT.md`
 - 强调规则：`norms_rule` 或 `/rule <文本>` 直接写进 `AGENTS.md` 托管区块
-- 会话根文档：`会话归档/<会话名>/ROOT.md`
+- 会话根文档：`session/<会话名>/ROOT.md`
+- 项目工具包：插件自带 `toolkit/`，安装/首次运行复制到工作区根；`norms_toolkit` 可补复制
 - 公共 Python：`norms_py_audit` 评分，严格大于 85 才允许 `norms_py_register`，登记时把 API、参数、评分写回 `AGENTS.md`
 
 ## 安装
@@ -15,7 +16,7 @@
 从 npm：
 
 ```text
-plugin_manager action=install_bundle target=dsh-norms@1.0.0
+plugin_manager action=install_bundle target=dsh-norms@1.1.0
 ```
 
 从本目录（开发时）：
@@ -30,9 +31,10 @@ plugin_manager action=install_bundle target=<插件目录的绝对路径>
 
 ```text
 dsh-norms/
-├── index.js            Host 入口：prompt section、6 个工具、/rule 命令
+├── index.js            Host 入口：prompt section、7 个工具、/rule 命令
 ├── lib/pyaudit.js      Python 公共性评分
 ├── lib/agentsmd.js     AGENTS.md 托管区块、备份、原子写
+├── toolkit/            随包复制的项目级工具包（README/模板/脚手架/查找）
 ├── tests/              本地自测
 ├── market/index.example.json   插件市场索引模板（format 1）
 ├── package.json

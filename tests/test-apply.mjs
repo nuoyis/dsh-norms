@@ -57,7 +57,7 @@ const ctx = {
   effect(fn) { return fn() },
 }
 
-apply(ctx, { sessionRootDir: '会话归档' })
+apply(ctx, { sessionRootDir: 'session' })
 
 const agent = { id: 'test-agent-0001', session: { header: { cwd: root } } }
 const findTool = name => tools.find(item => item.name === name)
@@ -79,7 +79,7 @@ check('prompt 带出区域 README 内容', prompt.includes('放通用模块'))
 
 // tools registered
 const names = tools.map(item => item.name).sort()
-check('六个工具都注册', names.join(',') === 'norms_py_audit,norms_py_register,norms_read,norms_rule,norms_session_root,norms_status', names.join(','))
+check('七个工具都注册', names.join(',') === 'norms_py_audit,norms_py_register,norms_read,norms_rule,norms_session_root,norms_status,norms_toolkit', names.join(','))
 
 // read
 const read = await findTool('norms_read').execute({}, { agent })
@@ -87,9 +87,9 @@ check('norms_read 返回规则链', read.sources.length >= 3 && read.sources[0].
 check('norms_read 读到公共区 README', read.sources.some(source => source.path.endsWith('README.md') && source.exists))
 
 // rule
-const rule = await findTool('norms_rule').execute({ rule: '所有会话的产出放进会话归档目录。' }, { agent })
+const rule = await findTool('norms_rule').execute({ rule: '所有会话的产出放进 session 目录。' }, { agent })
 check('norms_rule 写入', rule.added === true && rule.count === 1)
-const again = await findTool('norms_rule').execute({ rule: '  所有会话的产出放进会话归档目录。  ' }, { agent })
+const again = await findTool('norms_rule').execute({ rule: '  所有会话的产出放进 session 目录。  ' }, { agent })
 check('norms_rule 去重', again.duplicate === true && again.count === 1)
 
 // audit pass + register
@@ -111,7 +111,7 @@ check('公共区外拒绝登记', outside.registered === false && /不在公共�
 
 // session root
 const ensured = await findTool('norms_session_root').execute({ action: 'ensure', name: '应用测试' }, { agent })
-check('会话根文档创建', ensured.exists === true && ensured.path.endsWith('ROOT.md'), ensured.path)
+check('会话根文档创建', ensured.exists === true && ensured.path.endsWith('ROOT.md') && ensured.path.includes('/session/'), ensured.path)
 const appended = await findTool('norms_session_root').execute({ action: 'append', name: '应用测试', text: '完成插件自测。' }, { agent })
 check('会话根文档追加', appended.exists === true && appended.content.includes('完成插件自测'))
 const readRoot = await findTool('norms_session_root').execute({ action: 'read', name: '应用测试' }, { agent })
@@ -123,6 +123,12 @@ console.log('--- status ---')
 console.log(findTool('norms_status').output.render({}, status)[0].text)
 check('status 统计模块', status.publicDir.modules >= 2 && status.publicDir.unregistered >= 1)
 check('status 找到会话根文档', status.sessionRoot.current.exists === true)
+
+// toolkit auto-copy + tool
+const toolkitList = await findTool('norms_toolkit').execute({ action: 'list' }, { agent })
+check('toolkit 随插件复制到工作区根', toolkitList.target.includes('/toolkit') && toolkitList.files.includes('README.md') && toolkitList.files.includes('AGENTS.template.md'), JSON.stringify(toolkitList.files))
+const toolkitEnsure = await findTool('norms_toolkit').execute({ action: 'ensure' }, { agent })
+check('toolkit ensure 幂等', toolkitEnsure.copied.length === 0 && toolkitEnsure.skipped.length > 0, JSON.stringify(toolkitEnsure))
 
 // command
 check('注册 /rule 命令', commands.length === 1 && commands[0].name === 'rule')
