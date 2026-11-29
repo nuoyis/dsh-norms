@@ -55,7 +55,7 @@
           "source": {
             "type": "git",
             "url": "https://github.com/nuoyis/dsh-norms",
-            "commit": "9e5d8f351f088dcfe26b43042b1ce82018c5dddb"
+            "commit": "06340537f0c53b365f16e5cd3fae792274df55a0"
           },
           "engines": {
             "dsh": ">=0.2.0"
