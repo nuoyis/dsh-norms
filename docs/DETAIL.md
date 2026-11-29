@@ -8,7 +8,7 @@
 2. 用户重点强调、要求长期生效的**总规则**，直接写进根 `AGENTS.md` 的托管区块，不靠对话记忆。
 3. 每个会话在 `session/<会话名>/ROOT.md` 有独立根文档，记目标、决定和进展。
 4. 插件自带 `toolkit/`，随安装/首次运行复制到工作区根，给项目级脚本一个先于公共库扩展的落点。
-5. 公共 Python 先做**公共性审计**，严格大于阈值（默认 85）才允许登记，登记时把路径、API、参数、评分写回根 `AGENTS.md`。
+5. 公共 Python 先做**公共性审计**，严格大于阈值（默认 85）才允许登记；登记只把路径、分数、时间记入 `更改记录.md`，不复制 API/参数。
 
 ## 规则链
 
@@ -27,30 +27,28 @@
 | --- | --- |
 | `norms_read` | 按优先级读规则链；可指定单个路径或会话名。只读 |
 | `norms_rule` | 把一条总规则追加到根 `AGENTS.md`，归一化空白、去重、备份 |
-| `norms_status` | 规则/模块数、公共区与 MCP 目录、会话根目录、根目录散落文件、未登记模块 |
+| `norms_status` | AGENTS 规则数、更改记录模块数、公共区与 MCP 目录、会话根目录、根目录散落文件、未登记模块 |
 | `norms_py_audit` | 给单个 Python 文件打公共性分并列出扣分行。只读 |
-| `norms_py_register` | 审计通过（严格大于阈值）才登记，并把 API/参数写回 `AGENTS.md` |
+| `norms_py_register` | 审计通过（严格大于阈值）才登记；只把路径/分数/时间写进 `更改记录.md` |
 | `norms_session_root` | `ensure` / `read` / `append` 本次会话的 `ROOT.md` |
 | `norms_toolkit` | `ensure` 复制插件包 `toolkit/` 到工作区根（不覆盖）；`list` 列出当前文件 |
 
 命令：`/rule <文本>` 是 `norms_rule` 的最短入口。
 
-## AGENTS.md 托管区块
+## 托管区块
 
-插件只改两个带 marker 的区块，区块外的内容一个字不动：
+AGENTS.md 只保留规则区块，模块登记与最近写入放在 `更改记录.md`；两处都按 marker 原位更新，区块外内容一个字不动：
 
 ```md
 ## 追加总规则（norms 维护）
 <!-- norms:rules:start -->
-- [2026-11-27 16:00] 用户强调的总规则正文
+- 用户强调的总规则正文
 <!-- norms:rules:end -->
 
-## 公共 Python 模块索引（norms 维护）
+## 公共 Python 模块索引（norms 维护）  ← 在 更改记录.md
 <!-- norms:modules:start -->
 ### `python-public/pypub/docx.py` · 公共性 99.4
-...
-### 最近写入（norms 维护）
-- 2026-11-27 16:00 `python-public/pypub/docx.py` → 公共性 99.4
+- 登记：2026-11-27 19:11
 <!-- norms:modules:end -->
 ```
 
@@ -82,6 +80,7 @@
 | `publicDir` | `python-public` | 公共代码区；登记只允许此目录内的文件 |
 | `mcpDir` | `python-public/mcp` | MCP 共享文件区（只建目录提示，不存凭据） |
 | `sessionRootDir` | `session` | 会话根文档目录 |
+| `moduleFile` | `更改记录.md` | 模块登记与变更记录；AGENTS.md 不再放模块索引 |
 | `toolkitDir` | `toolkit` | 项目级工具包目录（相对工作区） |
 | `autoToolkit` | `true` | 插件加载时自动复制缺失的 toolkit 文件 |
 | `threshold` | `85` | 公共性门槛，严格大于 |

@@ -2,7 +2,7 @@
  * 工作区规范化（dsh-norms）。
  * 作者：nuoyis/dsh-norms
  *
- * 把“用户重点强调的总规则”和“公共 Python 的能力参数”沉淀到根 AGENTS.md，
+ * 把“用户重点强调的总规则”沉淀到根 AGENTS.md；模块登记只写 更改记录.md。
  * 并让每次模型的系统提示都先看到规则链：
  *   1. <工作区>/AGENTS.md（最高优先级）
  *   2. Config.ruleDirs 指定的目录区域
@@ -31,6 +31,8 @@ const DEFAULTS = {
   publicDir: 'python-public',
   /** MCP 共享文件区（相对工作区）。 */
   mcpDir: 'python-public/mcp',
+  /** 变更记录与模块登记（相对工作区）。 */
+  moduleFile: '更改记录.md',
   /** 会话根文档目录（相对工作区）。 */
   sessionRootDir: 'session',
   /** 常用工具包目录（相对工作区），安装/首次运行时从插件包复制。 */
@@ -143,8 +145,9 @@ function buildPromptIndex(ctx, cfg, agent) {
     const cwd = workspaceOf(ctx, agent)
     const agentsPath = join(cwd, 'AGENTS.md')
     const agentsText = readIfExists(agentsPath, 200000) ?? ''
+    const moduleText = readIfExists(join(cwd, cfg.moduleFile), 200000) ?? ''
     const rules = agentsText === '' ? [] : parseRules(agentsText)
-    const modules = agentsText === '' ? [] : parseModules(agentsText)
+    const modules = moduleText === '' ? [] : parseModules(moduleText)
     const extras = cfg.ruleDirs.map(spec => {
       const region = regionOf(cwd, spec)
       return { ...region, exists: existsSync(region.file) }
@@ -165,10 +168,10 @@ function buildPromptIndex(ctx, cfg, agent) {
     lines.push('')
     lines.push('执行约束：')
     lines.push('- 用户重点强调、要求长期生效的总规则 → norms_rule（或让用户用 /rule）写入根 AGENTS.md；不要只记在对话里。')
-    lines.push(`- 新写或改动公共 Python 前先 norms_py_audit；公共性严格大于 ${cfg.threshold} 才允许 norms_py_register，登记会把 API 与参数写回根 AGENTS.md。`)
+    lines.push(`- 新写或改动公共 Python 前先 norms_py_audit；公共性严格大于 ${cfg.threshold} 才允许 norms_py_register，登记只在 ${normalizePath(cfg.moduleFile)} 里记一行路径与分数，不复制 API。`)
     lines.push(`- 只服务本次会话的脚本留在 ${normalizePath(cfg.sessionRootDir)}/<会话名>/，不放进公共区。`)
     lines.push(`- 项目自用工具先查 ${normalizePath(cfg.publicDir)}/pypub/，再查 ${normalizePath(cfg.toolkitDir)}/；两边都没有才在 ${normalizePath(cfg.toolkitDir)}/<语言>/<操作>/ 新建。`)
-    lines.push(`- 一次性产物放 ${normalizePath(cfg.sessionRootDir)}/<会话名>/out/；根目录只允许目录和 AGENTS.md。`)
+    lines.push(`- 一次性产物放 ${normalizePath(cfg.sessionRootDir)}/<会话名>/out/；根目录只允许 AGENTS.md、${normalizePath(cfg.moduleFile)} 与目录。`)
 
     let budget = cfg.maxExtraChars
     for (const extra of extras) {
@@ -214,7 +217,7 @@ function listPython(cwd, cfg) {
 function rootStray(cwd) {
   try {
     return readdirSync(cwd, { withFileTypes: true })
-      .filter(entry => entry.isFile() && entry.name !== 'AGENTS.md')
+      .filter(entry => entry.isFile() && entry.name !== 'AGENTS.md' && entry.name !== '更改记录.md')
       .map(entry => entry.name)
   } catch {
     return []
@@ -513,7 +516,7 @@ export function apply(ctx, config = {}) {
 
     ctx.tools.register({
       name: 'norms_status',
-      description: '查看规范落盘现状：AGENTS.md 规则/模块数、公共区与 MCP 目录、会话根目录、根目录散落文件、未登记的公共 Python。只读。',
+      description: '查看规范落盘现状：AGENTS.md 规则数、更改记录.md 模块数、公共区与 MCP 目录、会话根目录、根目录散落文件、未登记的公共 Python。只读。',
       parameters: {
         type: 'object',
         properties: {
@@ -541,7 +544,7 @@ export function apply(ctx, config = {}) {
           const lines = [
             `工作区：${value.workspace}`,
             `Python 公共性阈值：${value.threshold}（严格大于才可登记）`,
-            `AGENTS.md：${value.agents.exists ? `${value.agents.bytes} 字节，追加规则 ${value.agents.rules} 条，模块 ${value.agents.modules} 个` : '不存在'}`,
+            `AGENTS.md：${value.agents.exists ? `${value.agents.bytes} 字节，追加规则 ${value.agents.rules} 条` : '不存在'}；更改记录.md：模块 ${value.agents.modules} 个`,
             `公共区：${value.publicDir.path}（${value.publicDir.exists ? '存在' : '不存在'}，Python 模块 ${value.publicDir.modules} 个，未登记 ${value.publicDir.unregistered} 个）`,
             `MCP 共享区：${value.mcpDir.path}（${value.mcpDir.exists ? '存在' : '不存在'}）`,
             `会话根目录：${value.sessionRoot.path}（${value.sessionRoot.dirs} 个会话目录）`,
@@ -561,7 +564,9 @@ export function apply(ctx, config = {}) {
         const cwd = await cwdForTool(ctx, exec)
         const agentsPath = join(cwd, 'AGENTS.md')
         const agentsText = readIfExists(agentsPath, 200000) ?? ''
-        const modules = agentsText === '' ? [] : parseModules(agentsText)
+        const modulePath = join(cwd, cfg.moduleFile)
+        const moduleText = readIfExists(modulePath, 200000) ?? ''
+        const modules = moduleText === '' ? [] : parseModules(moduleText)
         const moduleFiles = listPython(cwd, cfg)
         const moduleRel = moduleFiles.map(file => displayPath(cwd, file))
         const registered = new Set(modules.map(item => item.path))
@@ -662,7 +667,7 @@ export function apply(ctx, config = {}) {
 
     ctx.tools.register({
       name: 'norms_py_register',
-      description: `审计一个公共 Python 模块；公共性严格大于 ${cfg.threshold} 才登记，并把模块路径、API 签名、参数、评分写回根 AGENTS.md。低于阈值时拒绝登记。`,
+      description: `审计一个公共 Python 模块；公共性严格大于 ${cfg.threshold} 才登记，并只把路径、分数、时间记入 更改记录.md。低于阈值时拒绝登记。`,
       parameters: {
         type: 'object',
         properties: {
@@ -680,7 +685,7 @@ export function apply(ctx, config = {}) {
             registered: { type: 'boolean' },
             reason: { type: 'string' },
             path: { type: 'string' },
-            agentsPath: { type: 'string' },
+            modulePath: { type: 'string' },
             score: { type: 'number' },
             threshold: { type: 'number' },
             report: { type: 'string' },
@@ -692,7 +697,7 @@ export function apply(ctx, config = {}) {
           if (!value.registered) {
             return TEXT_BLOCK(`未登记：${value.reason}\n文件：${value.path}\n\n${value.report}`)
           }
-          return TEXT_BLOCK(`已登记：${value.path}（公共性 ${value.score} > ${value.threshold}）\n根 AGENTS.md：${value.agentsPath}${value.backup === undefined ? '' : `\n备份：${value.backup}`}`)
+          return TEXT_BLOCK(`已登记：${value.path}（公共性 ${value.score} > ${value.threshold}）\n更改记录.md：${value.modulePath}${value.backup === undefined ? '' : `\n备份：${value.backup}`}`)
         },
       },
       async execute(args, exec) {
@@ -719,8 +724,8 @@ export function apply(ctx, config = {}) {
         if (!report.pass) {
           return { ...base, registered: false, reason: `公共性 ${report.score} 未严格大于 ${cfg.threshold}；按报告修正后再登记` }
         }
-        const agentsPath = join(cwd, 'AGENTS.md')
-        const result = registerModule(agentsPath, {
+        const modulePath = join(cwd, cfg.moduleFile)
+        const result = registerModule(modulePath, {
           path: rel,
           score: report.score,
           threshold: cfg.threshold,
@@ -732,11 +737,12 @@ export function apply(ctx, config = {}) {
           backupDir: backupDir(cwd),
           keepBackups: 20,
           logKeep: cfg.logKeep,
+          emptyTitle: '# 更改记录\n\n只记录改动与登记，不写规则正文。\n',
         })
         return {
           ...base,
           registered: true,
-          agentsPath: normalizePath(agentsPath),
+          modulePath: normalizePath(modulePath),
           added: result.added,
           updated: result.updated,
           backup: result.backup,

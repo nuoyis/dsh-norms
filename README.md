@@ -2,21 +2,21 @@
 
 > 作者：nuoyis/dsh-norms · 许可证：MIT
 
-把「用户重点强调的总规则」和「公共 Python 的能力参数」沉淀到工作区根 `AGENTS.md`，
+把「用户重点强调的总规则」沉淀到工作区根 `AGENTS.md`；模块登记只写 `更改记录.md`，不写 API/参数。
 并让每次模型的系统提示先看到规则链。
 
 - 规则链：根 `AGENTS.md` → 指定目录区域 → 公共区 `README.md` → 本次会话 `ROOT.md`
 - 强调规则：`norms_rule` 或 `/rule <文本>` 直接写进 `AGENTS.md` 托管区块
 - 会话根文档：`session/<会话名>/ROOT.md`
 - 项目工具包：插件自带 `toolkit/`，安装/首次运行复制到工作区根；`norms_toolkit` 可补复制
-- 公共 Python：`norms_py_audit` 评分，严格大于 85 才允许 `norms_py_register`，登记时把 API、参数、评分写回 `AGENTS.md`
+- 公共 Python：`norms_py_audit` 评分，严格大于 85 才允许 `norms_py_register`；只把路径、分数、时间记入 `更改记录.md`
 
 ## 安装
 
 从 npm：
 
 ```text
-plugin_manager action=install_bundle target=dsh-norms@1.1.0
+plugin_manager action=install_bundle target=dsh-norms@1.1.1
 ```
 
 从本目录（开发时）：
@@ -33,7 +33,7 @@ plugin_manager action=install_bundle target=<插件目录的绝对路径>
 dsh-norms/
 ├── index.js            Host 入口：prompt section、7 个工具、/rule 命令
 ├── lib/pyaudit.js      Python 公共性评分
-├── lib/agentsmd.js     AGENTS.md 托管区块、备份、原子写
+├── lib/agentsmd.js     AGENTS.md 规则区块、更改记录模块区块、备份、原子写
 ├── toolkit/            随包复制的项目级工具包（README/模板/脚手架/查找）
 ├── tests/              本地自测
 ├── market/index.example.json   插件市场索引模板（format 1）

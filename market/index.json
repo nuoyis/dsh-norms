@@ -21,8 +21,8 @@
         "zh": "工作区规范化"
       },
       "description": {
-        "en": "Reads the workspace AGENTS.md first, lands emphasized rules into it, keeps a root document per session, and audits public Python before registering its API and parameters back into AGENTS.md.",
-        "zh": "优先读取工作区 AGENTS.md，把用户强调的总规则落盘，为每次会话维护根文档，并在登记公共 Python 之前审计公共性、把 API 与参数写回 AGENTS.md。"
+        "en": "Reads the workspace AGENTS.md first, lands emphasized rules into it, keeps a root document per session, copies a project toolkit, and audits public Python before recording path/score in 更改记录.md.",
+        "zh": "优先读取工作区 AGENTS.md，把用户强调的总规则落盘，为每次会话维护根文档，复制项目工具包，并在审计公共 Python 后只把路径/分数记入更改记录.md。"
       },
       "icon": "../icon.svg",
       "author": "nuoyis/dsh-norms",
@@ -50,7 +50,7 @@
       },
       "versions": [
         {
-          "version": "1.1.0",
+          "version": "1.1.1",
           "publishTimestamp": 1795923239,
           "source": {
             "type": "git",

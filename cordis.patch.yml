@@ -11,6 +11,7 @@
         publicDir: python-public
         mcpDir: python-public/mcp
         sessionRootDir: session
+        moduleFile: 更改记录.md
         toolkitDir: toolkit
         autoToolkit: true
         threshold: 85

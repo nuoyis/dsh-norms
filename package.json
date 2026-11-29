@@ -1,8 +1,8 @@
 {
   "name": "dsh-norms",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "type": "module",
-  "description": "Workspace norms for DeepSeek Harness: AGENTS.md-first rule chain, emphasized-rule landing, session root docs, and public Python audits written back to AGENTS.md.",
+  "description": "Workspace norms for DeepSeek Harness: AGENTS.md-first rule chain, emphasized-rule landing, session root docs, toolkit, and public Python audits recorded in 更改记录.md.",
   "author": "nuoyis/dsh-norms",
   "license": "MIT",
   "homepage": "https://github.com/nuoyis/dsh-norms#readme",
@@ -50,6 +50,8 @@
     "test": "node --check index.js && node --check lib/agentsmd.js && node --check lib/pyaudit.js"
   },
   "dsh": {
-    "bundle": { "patch": "./cordis.patch.yml" }
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
   }
 }
