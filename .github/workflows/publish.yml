@@ -1,0 +1,60 @@
+name: publish
+
+# 官方推荐方式：npm Trusted Publishing（GitHub Actions OIDC），不需要 NPM_TOKEN。
+# 一次性配置：npmjs.com → dsh-norms → Settings → Trusted publishing：
+#   Publisher: GitHub Actions
+#   Organization/user: nuoyis
+#   Repository: dsh-norms
+#   Workflow filename: publish.yml
+#   Environment: 留空
+# 本 workflow 只在推送 v* tag 时执行；tag 必须与 package.json 的 version 一致。
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: npm-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Check npm version
+        run: |
+          node -v
+          npm -v
+          node -e "const v=require('child_process').execSync('npm -v').toString().trim().split('.').map(Number); const ok=v[0]>11||(v[0]===11&&(v[1]>5||(v[1]===5&&v[2]>=1))); if(!ok){console.error('npm >= 11.5.1 is required for trusted publishing');process.exit(1)}"
+
+      - name: Check version
+        run: |
+          VERSION="$(node -p "require('./package.json').version")"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "v$VERSION" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match package.json version v$VERSION"
+            exit 1
+          fi
+          if npm view "dsh-norms@$VERSION" version >/dev/null 2>&1; then
+            echo "::error::dsh-norms@$VERSION already exists on npm"
+            exit 1
+          fi
+
+      - name: Check package contents
+        run: npm pack --dry-run
+
+      - name: Publish to npm
+        run: npm publish --access public

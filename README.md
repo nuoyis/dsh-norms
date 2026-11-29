@@ -54,33 +54,56 @@ node tests/test-apply.mjs
 node --check index.js
 ```
 
-## 发布
+## 发布（npm Trusted Publishing）
 
-1. **npm**（包名 `dsh-norms`，2026-11-27 查询时未被占用）：
+发布走 GitHub Actions + npm 官方的 [Trusted Publishing](https://docs.npmjs.com/trusted-publishers)：
+用 OIDC 换取短时凭据，**不需要 `NPM_TOKEN`**，也不需要在本机登录 npm。
+仓库里已带 `.github/workflows/publish.yml`，只在推送 `v*` tag 时执行。
 
-   ```bash
-   npm login
-   npm publish
-   ```
+### 一次性配置
 
-   首次发布若要求 2FA，按提示输入一次性验证码；发布后确认
-   `https://registry.npmjs.org/dsh-norms` 能返回版本信息。
+1. 打开 npm 包设置：`https://www.npmjs.com/package/dsh-norms` → Settings →
+   Trusted publishing → 添加 GitHub Actions：
 
-2. **GitHub**：建 `github.com/nuoyis/dsh-norms`，`git push`，加 topic
-   `dsh-plugin`（社区目录与自动扫描靠这个 topic 发现插件）。
+   | 字段 | 值 |
+   | --- | --- |
+   | Organization/user | `nuoyis` |
+   | Repository | `dsh-norms` |
+   | Workflow filename | `publish.yml` |
+   | Environment | 留空 |
 
-3. **插件市场索引**：把 `market/index.example.json` 复制成
-   `market/index.json`，按实际发布时间改 `publishTimestamp`（Unix 秒），
-   提交到仓库；DSH 的 Discover 支持添加一个 http(s) JSON 索引地址：
+   workflow 文件名、仓库名、Environment 必须与这里完全一致，否则 npm 会拒绝。
 
-   ```text
-   https://raw.githubusercontent.com/nuoyis/dsh-norms/main/market/index.json
-   ```
+2. 确认仓库的 Actions 允许运行（公开仓库默认允许）。
 
-   在 DSH「插件 → 发现 → 管理索引源」添加该地址，即可搜索并安装。
-   索引必须是最终地址（DSH 拒绝重定向），版本带 `engines.dsh`。
+### 每次发布
 
-4. 可选：向 dsh.so、dsh.works、DSH Plugin Hub 等社区目录提交仓库地址；
-   它们多数按 GitHub 的 `dsh-plugin` topic 自动收录，少数需要在其提交页登记。
+```bash
+npm version patch   # 或 minor / major，改 package.json 版本并打 vX.Y.Z tag
+git push --follow-tags
+```
+
+也可以到 GitHub 的 Actions 页手动运行 `publish`（workflow_dispatch），
+适合没打 tag 时先发一版；手动运行时只校验版本不在 npm 上。
+
+tag 推送后 workflow 会先校验：npm ≥ 11.5.1、tag 与 `package.json` 版本一致、
+该版本在 npm 上不存在、`npm pack --dry-run` 通过；然后执行
+`npm publish --access public`。Trusted Publishing 会自动附带 provenance，
+发布成功后可在 npm 包页看到 “Built and signed on GitHub Actions”。
+
+### 发布后
+
+- GitHub 仓库加 topic `dsh-plugin`（社区目录与自动扫描靠这个 topic 发现插件）。
+- 插件市场索引保持 `market/index.json`，`source.commit` 指向本版本源码 commit；
+  DSH 的 Discover 支持添加一个 http(s) JSON 索引地址：
+
+  ```text
+  https://raw.githubusercontent.com/nuoyis/dsh-norms/main/market/index.json
+  ```
+
+  在 DSH「插件 → 发现 → 管理索引源」添加该地址，即可搜索并安装。
+  索引必须是最终地址（DSH 拒绝重定向），版本带 `engines.dsh`。
+- 可选：向 dsh.so、dsh.works、DSH Plugin Hub 等社区目录提交仓库地址；
+  它们多数按 GitHub 的 `dsh-plugin` topic 自动收录，少数需要在其提交页登记。
 
 完整功能、配置与评分规则见 [docs/DETAIL.md](docs/DETAIL.md)。

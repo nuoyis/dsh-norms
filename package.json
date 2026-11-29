@@ -42,6 +42,13 @@
     "README.md",
     "LICENSE"
   ],
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "scripts": {
+    "test": "node --check index.js && node --check lib/agentsmd.js && node --check lib/pyaudit.js"
+  },
   "dsh": {
     "bundle": { "patch": "./cordis.patch.yml" }
   }
