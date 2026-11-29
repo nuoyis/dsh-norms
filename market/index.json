@@ -51,11 +51,11 @@
       "versions": [
         {
           "version": "1.1.2",
-          "publishTimestamp": 1795933033,
+          "publishTimestamp": 1795939303,
           "source": {
             "type": "git",
             "url": "https://github.com/nuoyis/dsh-norms",
-            "commit": "3993ec806b39c10af936a6dbee27382977752753"
+            "commit": "c6206225a3f68e139ec52111d2c434faf9bb7139"
           },
           "engines": {
             "dsh": ">=0.2.0"
