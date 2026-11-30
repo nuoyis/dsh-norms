@@ -26,7 +26,7 @@ toolkit/
 ## 常用命令
 
 ```bash
-# 在当前目录建项目骨架（生成代码/图/工具包/AGENTS.md）
+# 在当前目录建项目骨架（生成文档/生成代码/图/工具包/AGENTS.md）
 python toolkit/new_project.py .
 
 # 在指定目录建项目骨架

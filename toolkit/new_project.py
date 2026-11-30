@@ -4,7 +4,7 @@
 用法：
     python toolkit/new_project.py <项目目录> [--name 项目名]
 
-生成：AGENTS.md、生成代码/、图/、工具包/{python,json,java}/
+生成：AGENTS.md、生成文档/、生成代码/、图/、工具包/{python,json,java}/
 已有文件不覆盖。
 """
 
@@ -21,7 +21,7 @@ def scaffold(root: Path, name: str) -> list[str]:
     """在 root 创建标准目录和 AGENTS.md，返回新建的相对路径。"""
     root = root.expanduser().resolve()
     created: list[str] = []
-    dirs = [root / "生成代码", root / "图", root / "工具包"]
+    dirs = [root / "生成文档", root / "生成代码", root / "图", root / "工具包"]
     dirs += [root / "工具包" / lang for lang in LANG_DIRS]
     for folder in dirs:
         if not folder.exists():

@@ -3,7 +3,7 @@
  * 用假 ctx 跑一遍 apply()：验证 prompt section、工具、/rule 命令都不炸。
  * 不连接真实 DSH，只在临时目录里建一个迷你工作区。
  */
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../index.js'
@@ -112,6 +112,7 @@ check('公共区外拒绝登记', outside.registered === false && /不在公共�
 // session root
 const ensured = await findTool('norms_session_root').execute({ action: 'ensure', name: '应用测试' }, { agent })
 check('会话根文档创建', ensured.exists === true && ensured.path.endsWith('ROOT.md') && ensured.path.includes('/session/'), ensured.path)
+check('会话四桶创建', ['生成文档', '生成代码', '图', '工具包'].every(dir => existsSync(join(root, 'session', '应用测试', dir))), JSON.stringify(ensured.createdDirs))
 const appended = await findTool('norms_session_root').execute({ action: 'append', name: '应用测试', text: '完成插件自测。' }, { agent })
 check('会话根文档追加', appended.exists === true && appended.content.includes('完成插件自测'))
 const readRoot = await findTool('norms_session_root').execute({ action: 'read', name: '应用测试' }, { agent })
@@ -135,15 +136,19 @@ check('注册 /rule 命令', commands.length === 1 && commands[0].name === 'rule
 const commandResult = await commands[0].handler({ agent, rawInput: '命令入口也要能落盘。', signal: undefined })
 check('/rule 成功', commandResult.kind === 'success', commandResult.text)
 
-// AGENTS.md contents
+// AGENTS.md / 更改记录.md contents
 const agents = readFileSync(join(root, 'AGENTS.md'), 'utf8')
+const changes = readFileSync(join(root, '更改记录.md'), 'utf8')
 check('AGENTS.md 保留原文', agents.includes('原有内容必须原样保留。'))
 check('AGENTS.md 有规则区块', agents.includes('norms:rules:start') && agents.includes('命令入口也要能落盘。'))
-check('AGENTS.md 有模块区块', agents.includes('norms:modules:start') && agents.includes('python-public/pypub/sample.py'))
-check('模块条目带参数', agents.includes('name'))
-check('最近写入有记录', agents.includes('### 最近写入（norms 维护）'))
+check('AGENTS.md 不写模块区块', !agents.includes('norms:modules:start'))
+check('更改记录.md 有模块区块', changes.includes('norms:modules:start') && changes.includes('python-public/pypub/sample.py'))
+check('模块条目只记路径与分数', !changes.includes('- API：') && !changes.includes('- 参数：'))
+check('最近写入有记录', changes.includes('### 最近写入（norms 维护）'))
 console.log('--- AGENTS.md tail ---')
-console.log(agents.split('\n').slice(-30).join('\n'))
+console.log(agents.split('\n').slice(-16).join('\n'))
+console.log('--- 更改记录.md tail ---')
+console.log(changes.split('\n').slice(-16).join('\n'))
 console.log(`\nworkspace: ${root}`)
 console.log(failures === 0 ? 'ALL PASS' : `${failures} FAILED`)
 process.exitCode = failures === 0 ? 0 : 1

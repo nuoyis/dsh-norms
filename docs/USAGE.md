@@ -5,7 +5,7 @@
 从 npm：
 
 ```text
-plugin_manager action=install_bundle target=dsh-norms@1.1.2
+plugin_manager action=install_bundle target=dsh-norms@1.1.3
 ```
 
 从本目录开发调试：
@@ -20,7 +20,7 @@ plugin_manager action=install_bundle target=<插件目录的绝对路径>
 
 1. 工作区根放一份 `AGENTS.md`，写公共区规矩与项目级 `AGENTS.md` 的引导。
 2. 让插件复制工具包：`norms_toolkit action=ensure`（新会话创建时也会自动补）。
-3. 建本次会话根文档：`norms_session_root action=ensure name=<会话名>`。
+3. 建本次会话根文档：`norms_session_root action=ensure name=<会话名>`（同时建 `生成文档/ 生成代码/ 图/ 工具包/`）。
 4. 写代码前先 `norms_py_audit` 看公共性，再决定是否 `norms_py_register`。
 
 ## 工具
@@ -32,7 +32,7 @@ plugin_manager action=install_bundle target=<插件目录的绝对路径>
 | `norms_status` | 规则数、模块数、公共区、MCP 区、会话目录、根目录散落文件 |
 | `norms_py_audit` | 给单个 Python 文件打公共性分并列出扣分行。只读 |
 | `norms_py_register` | 审计通过（严格大于 85）才登记；只把路径/分数/时间写进 `更改记录.md` |
-| `norms_session_root` | `ensure` / `read` / `append` 本次会话的 `ROOT.md` |
+| `norms_session_root` | `ensure` / `read` / `append` 本次会话的 `ROOT.md`，`ensure`/`append` 同时建四个内容子目录 |
 | `norms_toolkit` | `ensure` 复制插件包 `toolkit/` 到工作区根；`list` 列出当前文件 |
 
 命令：`/rule <文本>` 是 `norms_rule` 的最短入口。
@@ -46,6 +46,7 @@ plugin_manager action=install_bundle target=<插件目录的绝对路径>
 | `publicDir` | `python-public` | 公共代码区；登记只允许此目录内文件 |
 | `mcpDir` | `python-public/mcp` | MCP 共享文件区，不存凭据 |
 | `sessionRootDir` | `session` | 会话根文档目录 |
+| `sessionDirs` | `["生成文档","生成代码","图","工具包"]` | 每个会话自动建的内容分桶 |
 | `moduleFile` | `更改记录.md` | 模块登记与变更记录 |
 | `toolkitDir` | `toolkit` | 项目级工具包目录 |
 | `autoToolkit` | `true` | 新 agent 创建时自动补齐缺失的 toolkit 文件 |

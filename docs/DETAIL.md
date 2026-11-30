@@ -19,7 +19,7 @@
 | 1 | `<工作区>/AGENTS.md` | 最高优先级；DSH 本身已把它作为持久用户消息注入 |
 | 2 | `Config.ruleDirs` | 每项可以是目录（读其中 `AGENTS.md`）或 `.md` 文件；默认 `python-public` |
 | 3 | `<publicDir>/` | 公共 Python 模块与 `mcp/` 共享文件；读 `README.md` |
-| 4 | `<sessionRootDir>/<会话名>/ROOT.md` | 本次会话的根文档，由 `norms_session_root` 维护 |
+| 4 | `<sessionRootDir>/<会话名>/ROOT.md` | 本次会话的根文档，由 `norms_session_root` 维护；同时补齐 `生成文档/ 生成代码/ 图/ 工具包/` |
 
 注入的 section 名为 `norms:index`，`order: 950`，位于文件引用（900）之后、Bash 工具说明（1000）之前。文件读失败时只降级成一行提示，不影响装配。
 
@@ -32,7 +32,7 @@
 | `norms_status` | AGENTS 规则数、更改记录模块数、公共区与 MCP 目录、会话根目录、根目录散落文件、未登记模块 |
 | `norms_py_audit` | 给单个 Python 文件打公共性分并列出扣分行。只读 |
 | `norms_py_register` | 审计通过（严格大于阈值）才登记；只把路径/分数/时间写进 `更改记录.md` |
-| `norms_session_root` | `ensure` / `read` / `append` 本次会话的 `ROOT.md` |
+| `norms_session_root` | `ensure` / `read` / `append` 本次会话的 `ROOT.md`，`ensure`/`append` 同时补齐四个内容子目录 |
 | `norms_toolkit` | `ensure` 复制插件包 `toolkit/` 到工作区根（不覆盖）；`list` 列出当前文件 |
 
 命令：`/rule <文本>` 是 `norms_rule` 的最短入口。
@@ -82,6 +82,7 @@ AGENTS.md 只保留规则区块，模块登记与最近写入放在 `更改记�
 | `publicDir` | `python-public` | 公共代码区；登记只允许此目录内的文件 |
 | `mcpDir` | `python-public/mcp` | MCP 共享文件区（只建目录提示，不存凭据） |
 | `sessionRootDir` | `session` | 会话根文档目录 |
+| `sessionDirs` | `["生成文档","生成代码","图","工具包"]` | 每个会话自动建的内容分桶 |
 | `moduleFile` | `更改记录.md` | 模块登记与变更记录；AGENTS.md 不再放模块索引 |
 | `toolkitDir` | `toolkit` | 项目级工具包目录（相对工作区） |
 | `autoToolkit` | `true` | 插件加载时自动复制缺失的 toolkit 文件 |

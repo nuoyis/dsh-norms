@@ -35,6 +35,8 @@ const DEFAULTS = {
   moduleFile: '更改记录.md',
   /** 会话根文档目录（相对工作区）。 */
   sessionRootDir: 'session',
+  /** 每个会话自动建的内容分桶。 */
+  sessionDirs: ['生成文档', '生成代码', '图', '工具包'],
   /** 常用工具包目录（相对工作区），安装/首次运行时从插件包复制。 */
   toolkitDir: 'toolkit',
   /** 是否在插件加载时尝试自动复制 toolkit。 */
@@ -67,6 +69,8 @@ function resolveConfig(config = {}) {
   }
   if (!Array.isArray(cfg.ruleDirs)) cfg.ruleDirs = [...DEFAULTS.ruleDirs]
   cfg.ruleDirs = cfg.ruleDirs.filter(item => typeof item === 'string' && item.trim() !== '')
+  if (!Array.isArray(cfg.sessionDirs)) cfg.sessionDirs = [...DEFAULTS.sessionDirs]
+  cfg.sessionDirs = cfg.sessionDirs.filter(item => typeof item === 'string' && item.trim() !== '')
   if (!Number.isFinite(cfg.threshold)) cfg.threshold = DEFAULTS.threshold
   if (!Number.isFinite(cfg.maxExtraChars) || cfg.maxExtraChars < 200) cfg.maxExtraChars = DEFAULTS.maxExtraChars
   if (!Number.isFinite(cfg.maxRuleChars) || cfg.maxRuleChars < 20) cfg.maxRuleChars = DEFAULTS.maxRuleChars
@@ -171,6 +175,7 @@ function buildPromptIndex(ctx, cfg, agent) {
     lines.push(`- 新写或改动公共 Python 前先 norms_py_audit；公共性严格大于 ${cfg.threshold} 才允许 norms_py_register，登记只在 ${normalizePath(cfg.moduleFile)} 里记一行路径与分数，不复制 API。`)
     lines.push(`- 只服务本次会话的脚本留在 ${normalizePath(cfg.sessionRootDir)}/<会话名>/，不放进公共区。`)
     lines.push(`- 项目自用工具先查 ${normalizePath(cfg.publicDir)}/pypub/，再查 ${normalizePath(cfg.toolkitDir)}/；两边都没有才在 ${normalizePath(cfg.toolkitDir)}/<语言>/<操作>/ 新建。`)
+    lines.push(`- 会话目录分桶：文档进 ${cfg.sessionDirs[0]}/，最终代码进 ${cfg.sessionDirs[1]}/，图片（任意格式）进 ${cfg.sessionDirs[2]}/，脚本与中间产物进 ${cfg.sessionDirs[3]}/<语言>/<操作>/。`)
     lines.push(`- 一次性产物放 ${normalizePath(cfg.sessionRootDir)}/<会话名>/out/；根目录只允许 AGENTS.md、${normalizePath(cfg.moduleFile)} 与目录。`)
 
     let budget = cfg.maxExtraChars
@@ -752,7 +757,7 @@ export function apply(ctx, config = {}) {
 
     ctx.tools.register({
       name: 'norms_session_root',
-      description: '创建、读取或追加本次会话的根文档 session/<会话名>/ROOT.md，用来记录本次会话的目标、决定与进展。',
+      description: '创建、读取或追加本次会话的根文档 session/<会话名>/ROOT.md，并补齐 生成文档/ 生成代码/ 图/ 工具包/ 四个子目录。',
       parameters: {
         type: 'object',
         properties: {
@@ -773,12 +778,17 @@ export function apply(ctx, config = {}) {
             exists: { type: 'boolean' },
             bytes: { type: 'number' },
             content: { type: 'string' },
+            dirs: { type: 'array', items: { type: 'string' } },
+            createdDirs: { type: 'array', items: { type: 'string' } },
           },
           required: ['action', 'path', 'exists'],
         },
         render: (_args, value) => {
           if (value.action === 'read') return TEXT_BLOCK(`${value.path}\n\n${value.content ?? '（文件不存在）'}`)
           const lines = [`${value.exists ? '已就绪' : '未创建'}：${value.path}`]
+          if (value.dirs?.length) {
+            lines.push('', `子目录：${value.dirs.join('、')}${value.createdDirs?.length ? `（新建 ${value.createdDirs.join('、')}）` : ''}`)
+          }
           if (value.content !== undefined) lines.push('', clip(value.content, 1200))
           return TEXT_BLOCK(lines.join('\n'))
         },
@@ -800,10 +810,20 @@ export function apply(ctx, config = {}) {
             exists: content !== undefined,
             bytes: content === undefined ? 0 : statSync(root.file).size,
             content,
+            dirs: cfg.sessionDirs,
+            createdDirs: [],
+          }
+        }
+        const createdDirs = []
+        mkdirSync(root.dir, { recursive: true })
+        for (const sub of cfg.sessionDirs) {
+          const dir = join(root.dir, sub)
+          if (!existsSync(dir)) {
+            mkdirSync(dir, { recursive: true })
+            createdDirs.push(sub)
           }
         }
         if (!exists) {
-          mkdirSync(root.dir, { recursive: true })
           const header = [
             `# 会话根文档 · ${root.name}`,
             '',
@@ -832,6 +852,8 @@ export function apply(ctx, config = {}) {
           exists: content !== undefined,
           bytes: content === undefined ? 0 : statSync(root.file).size,
           content,
+          dirs: cfg.sessionDirs,
+          createdDirs,
         }
       },
     })
