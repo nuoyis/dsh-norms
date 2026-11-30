@@ -16,7 +16,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { appendRule, parseModules, parseRules, readText, registerModule } from './lib/agentsmd.js'
+import { appendRule, applyTemplate, parseModules, parseRules, readText, registerModule } from './lib/agentsmd.js'
 import { auditPython, formatReport } from './lib/pyaudit.js'
 
 export const name = 'dsh-norms'
@@ -41,6 +41,10 @@ const DEFAULTS = {
   toolkitDir: 'toolkit',
   /** 是否在插件加载时尝试自动复制 toolkit。 */
   autoToolkit: true,
+  /** 插件包内的 AGENTS.md 模板（相对包根）。 */
+  agentsTemplate: 'assets/AGENTS.md',
+  /** 工作区没有 AGENTS.md 时自动复制模板；已有文件不覆盖。 */
+  installAgentsTemplate: true,
   /** Python 公共性门槛：必须严格大于此值才允许登记。 */
   threshold: 85,
   /** 注入系统提示的额外区域内容总预算（字符）。 */
@@ -289,6 +293,38 @@ function toolkitFiles(cwd, cfg) {
   return { path: normalizePath(dir), exists: existsSync(dir), files: existsSync(dir) ? walkFiles(dir).map(normalizePath) : [] }
 }
 
+/** 把插件包的 AGENTS 模板写进工作区根 AGENTS.md；模板区块归插件，规则区块归用户。 */
+function ensureAgentsTemplate(cwd, cfg) {
+  const source = join(PACKAGE_ROOT, cfg.agentsTemplate)
+  const target = join(cwd, 'AGENTS.md')
+  const result = {
+    source: normalizePath(source),
+    target: normalizePath(target),
+    action: 'kept',
+    missing: !existsSync(source),
+  }
+  if (result.missing) return result
+  const template = readIfExists(source, 200000)
+  if (template === undefined) {
+    result.action = 'skipped'
+    return result
+  }
+  try {
+    const applied = applyTemplate(target, template, { backupDir: join(cwd, '.norms', 'backups') })
+    result.action = applied.created ? 'created' : applied.changed ? 'updated' : 'kept'
+    if (applied.backup !== undefined) result.backup = applied.backup
+  } catch (error) {
+    result.action = 'skipped'
+    result.error = String(error?.message ?? error)
+  }
+  return result
+}
+
+function installWorkspaceFiles(cwd, cfg) {
+  if (cfg.autoToolkit) ensureToolkit(cwd, cfg)
+  if (cfg.installAgentsTemplate) ensureAgentsTemplate(cwd, cfg)
+}
+
 const TEXT_BLOCK = text => [{ type: 'text', text }]
 
 /**
@@ -302,22 +338,22 @@ export function apply(ctx, config = {}) {
   const fibers = []
   const backupDir = cwd => join(cwd, '.norms', 'backups')
 
-  if (cfg.autoToolkit) {
+  if (cfg.autoToolkit || cfg.installAgentsTemplate) {
     try {
       const wd = ctx.workingDirectory ?? ctx.get?.('workingDirectory')
       const base = wd?.defaultDirectory
-      if (typeof base === 'string' && base.trim() !== '') ensureToolkit(base, cfg)
+      if (typeof base === 'string' && base.trim() !== '') installWorkspaceFiles(base, cfg)
     } catch (error) {
-      ctx.logger?.warn?.(`dsh-norms: toolkit auto-copy skipped: ${error?.message ?? error}`)
+      ctx.logger?.warn?.(`dsh-norms: workspace auto-copy skipped: ${error?.message ?? error}`)
     }
     // 插件加载时拿不到工作区（新 profile / 尚未建会话）就等第一个 agent 创建后再复制
     if (typeof ctx.on === 'function') {
       const dispose = ctx.on('agent/created', ({ agent }) => {
         try {
           const base = workspaceOf(ctx, agent)
-          if (typeof base === 'string' && base.trim() !== '') ensureToolkit(base, cfg)
+          if (typeof base === 'string' && base.trim() !== '') installWorkspaceFiles(base, cfg)
         } catch (error) {
-          ctx.logger?.warn?.(`dsh-norms: toolkit auto-copy skipped: ${error?.message ?? error}`)
+          ctx.logger?.warn?.(`dsh-norms: workspace auto-copy skipped: ${error?.message ?? error}`)
         }
       })
       if (typeof dispose === 'function') fibers.push({ dispose })
@@ -860,11 +896,11 @@ export function apply(ctx, config = {}) {
 
     ctx.tools.register({
       name: 'norms_toolkit',
-      description: '管理常用工具包：ensure 把插件包自带的 toolkit/ 复制到工作区根（不覆盖已有文件）；list 列出当前工具包文件。',
+      description: '管理插件随包文件：ensure 复制缺失的 toolkit/ 文件，并把 AGENTS.md 模板区块同步到工作区根；list 列出当前工具包文件。',
       parameters: {
         type: 'object',
         properties: {
-          action: { type: 'string', enum: ['ensure', 'list'], description: 'ensure 复制缺失文件；list 列出当前文件。' },
+          action: { type: 'string', enum: ['ensure', 'list'], description: 'ensure 复制缺失文件并同步 AGENTS 模板区块；list 列出当前文件。' },
         },
         required: ['action'],
         additionalProperties: false,
@@ -879,6 +915,7 @@ export function apply(ctx, config = {}) {
             copied: { type: 'array' },
             skipped: { type: 'array' },
             files: { type: 'array' },
+            agents: { type: 'object' },
           },
           required: ['action', 'target'],
         },
@@ -888,6 +925,11 @@ export function apply(ctx, config = {}) {
           }
           const lines = [`工具包：${value.target}`, `复制 ${value.copied.length} 个，跳过已存在 ${value.skipped.length} 个。`]
           if (value.copied.length) lines.push('', '新增：', ...value.copied.map(file => `- ${file}`))
+          if (value.agents !== undefined) {
+            const label = { created: '已生成', updated: '已更新', kept: '无需更新', skipped: '跳过', missing: '模板缺失' }[value.agents.action] ?? value.agents.action
+            lines.push('', `AGENTS.md：${label}（${value.agents.target}）`)
+            if (value.agents.error !== undefined) lines.push(`原因：${value.agents.error}`)
+          }
           return TEXT_BLOCK(lines.join('\n'))
         },
       },
@@ -898,8 +940,8 @@ export function apply(ctx, config = {}) {
         }
         if (args?.action !== 'ensure') throw new Error('action 只能是 ensure / list')
         const result = ensureToolkit(cwd, cfg)
-        if (result.missing) throw new Error('插件包内缺少 toolkit/ 目录，请重新安装 dsh-norms')
-        return { action: 'ensure', ...result }
+        const agents = ensureAgentsTemplate(cwd, cfg)
+        return { action: 'ensure', ...result, agents }
       },
     })
   }

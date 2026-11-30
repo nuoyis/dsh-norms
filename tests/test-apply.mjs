@@ -3,7 +3,7 @@
  * 用假 ctx 跑一遍 apply()：验证 prompt section、工具、/rule 命令都不炸。
  * 不连接真实 DSH，只在临时目录里建一个迷你工作区。
  */
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { apply } from '../index.js'
@@ -139,12 +139,20 @@ check('/rule 成功', commandResult.kind === 'success', commandResult.text)
 // AGENTS.md / 更改记录.md contents
 const agents = readFileSync(join(root, 'AGENTS.md'), 'utf8')
 const changes = readFileSync(join(root, '更改记录.md'), 'utf8')
-check('AGENTS.md 保留原文', agents.includes('原有内容必须原样保留。'))
+check('AGENTS.md 换成插件模板', agents.includes('本文件由 dsh-norms 提供'))
+check('旧文件已备份', readdirSync(join(root, '.norms', 'backups')).some(name => name.startsWith('AGENTS.md.')))
+check('AGENTS.md 有模板区块', agents.includes('norms:template:begin') && agents.includes('norms:template:end'))
 check('AGENTS.md 有规则区块', agents.includes('norms:rules:start') && agents.includes('命令入口也要能落盘。'))
 check('AGENTS.md 不写模块区块', !agents.includes('norms:modules:start'))
 check('更改记录.md 有模块区块', changes.includes('norms:modules:start') && changes.includes('python-public/pypub/sample.py'))
 check('模块条目只记路径与分数', !changes.includes('- API：') && !changes.includes('- 参数：'))
 check('最近写入有记录', changes.includes('### 最近写入（norms 维护）'))
+
+// 插件模板同步：改模板 -> ensure 应更新模板区块，但保留用户规则
+const toolkitEnsure2 = await findTool('norms_toolkit').execute({ action: 'ensure' }, { agent })
+check('toolkit 二次 ensure 同步 AGENTS 模板', toolkitEnsure2.agents?.action === 'kept' || toolkitEnsure2.agents?.action === 'updated', JSON.stringify(toolkitEnsure2.agents))
+const agentsAfter = readFileSync(join(root, 'AGENTS.md'), 'utf8')
+check('用户规则在模板同步后仍在', agentsAfter.includes('命令入口也要能落盘。') && agentsAfter.includes('所有会话的产出放进 session 目录。'))
 console.log('--- AGENTS.md tail ---')
 console.log(agents.split('\n').slice(-16).join('\n'))
 console.log('--- 更改记录.md tail ---')

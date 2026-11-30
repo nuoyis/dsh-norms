@@ -19,6 +19,8 @@
         moduleFile: 更改记录.md
         toolkitDir: toolkit
         autoToolkit: true
+        agentsTemplate: assets/AGENTS.md
+        installAgentsTemplate: true
         threshold: 85
         maxExtraChars: 4000
         maxRuleChars: 500

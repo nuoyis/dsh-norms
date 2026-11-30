@@ -33,7 +33,7 @@
 | `norms_py_audit` | 给单个 Python 文件打公共性分并列出扣分行。只读 |
 | `norms_py_register` | 审计通过（严格大于阈值）才登记；只把路径/分数/时间写进 `更改记录.md` |
 | `norms_session_root` | `ensure` / `read` / `append` 本次会话的 `ROOT.md`，`ensure`/`append` 同时补齐四个内容子目录 |
-| `norms_toolkit` | `ensure` 复制插件包 `toolkit/` 到工作区根（不覆盖）；`list` 列出当前文件 |
+| `norms_toolkit` | `ensure` 复制插件包 `toolkit/` 到工作区根，并把 `AGENTS.md` 模板区块同步过去（保留用户的追加规则）；`list` 列出当前文件 |
 
 命令：`/rule <文本>` 是 `norms_rule` 的最短入口。
 
@@ -85,6 +85,8 @@ AGENTS.md 只保留规则区块，模块登记与最近写入放在 `更改记�
 | `sessionDirs` | `["生成文档","生成代码","图","工具包"]` | 每个会话自动建的内容分桶 |
 | `moduleFile` | `更改记录.md` | 模块登记与变更记录；AGENTS.md 不再放模块索引 |
 | `toolkitDir` | `toolkit` | 项目级工具包目录（相对工作区） |
+| `agentsTemplate` | `assets/AGENTS.md` | 插件包内的 AGENTS.md 模板 |
+| `installAgentsTemplate` | `true` | 自动把模板区块写入工作区根 AGENTS.md，规则区块保留 |
 | `autoToolkit` | `true` | 插件加载时自动复制缺失的 toolkit 文件 |
 | `threshold` | `85` | 公共性门槛，严格大于 |
 | `maxExtraChars` | `4000` | 注入系统提示的额外区域内容预算 |
